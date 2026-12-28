@@ -1,5 +1,7 @@
 # Instagram Tools: 인스타 활동 삭제기
 
+한국어 | [English](README.en.md)
+
 인스타그램에 남긴 **댓글, 스토리 답장, 좋아요**를 여러 개씩 묶어 정리하는 데스크톱 프로그램입니다. Playwright로 브라우저를 조작하고, 화면은 CustomTkinter로 만들었습니다.
 
 > [!WARNING]
