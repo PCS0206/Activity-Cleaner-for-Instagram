@@ -1,19 +1,23 @@
-"""Instagram activity cleaner (Playwright + customtkinter).
+"""Activity Cleaner for Instagram (Playwright + customtkinter).
 
 Log in yourself in the opened browser (the program never touches your password).
 The login session is kept in ./profile.
 """
 import ctypes
 import json
+import os
 import queue
 import re
+import subprocess
 import sys
 import threading
 import time
+import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
 
 import customtkinter as ctk
+from PIL import Image
 from playwright.sync_api import TimeoutError as PWTimeout
 from playwright.sync_api import sync_playwright
 
@@ -21,6 +25,17 @@ BASE = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__
 PROFILE = BASE / "profile"
 DEBUG = BASE / "debug"
 CONFIG = BASE / "config.json"
+ASSETS = Path(getattr(sys, "_MEIPASS", BASE)) / "assets"
+APP_NAME = "Activity Cleaner for Instagram"
+MONO_FONT = {"win32": "Consolas", "darwin": "Menlo"}.get(sys.platform, "DejaVu Sans Mono")
+
+# 색상: (라이트, 다크)
+BG = ("#f3f6f7", "#101618")
+CARD = ("#ffffff", "#1a2326")
+MUTED = ("#66767b", "#8fa1a6")
+BORDER = ("#dde5e7", "#2b383c")
+ACCENT, ACCENT_HOVER = "#128c7e", "#0e6f64"
+DANGER, DANGER_HOVER = "#d9534f", "#b23c38"
 BASE_URL = "https://www.instagram.com/your_activity/interactions/"
 
 # 인스타 UI 언어는 계정 설정을 따르므로 ko/en/ja 문구를 모두 인식한다.
@@ -36,7 +51,7 @@ CHECKBOX_SEL = '[data-testid="bulk_action_checkbox"]'
 LANGS = {"ko": "한국어", "en": "English", "ja": "日本語"}
 TEXT = {
     "ko": {
-        "title": "인스타 활동 삭제기",
+        "title": APP_NAME,
         "subtitle": "댓글 · 스토리 답장 · 좋아요를 한 번에 정리합니다",
         "targets": "삭제 대상",
         "comments": "댓글", "story_replies": "스토리 답장", "likes": "좋아요",
@@ -63,7 +78,7 @@ TEXT = {
         "l_dump": "디버그 파일 저장: {path}",
     },
     "en": {
-        "title": "Instagram Activity Cleaner",
+        "title": APP_NAME,
         "subtitle": "Clean up comments, story replies and likes in bulk",
         "targets": "Targets",
         "comments": "Comments", "story_replies": "Story replies", "likes": "Likes",
@@ -90,7 +105,7 @@ TEXT = {
         "l_dump": "Debug files saved: {path}",
     },
     "ja": {
-        "title": "Instagram アクティビティ削除ツール",
+        "title": APP_NAME,
         "subtitle": "コメント・ストーリーズの返信・いいねを一括で整理します",
         "targets": "削除対象",
         "comments": "コメント", "story_replies": "ストーリーズの返信", "likes": "いいね",
@@ -119,10 +134,20 @@ TEXT = {
 }
 
 
-def windows_lang():
+def system_lang():
+    """OS 표시 언어를 ko/ja/en 중 하나로 돌려준다."""
     try:
-        lid = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
-        return {0x12: "ko", 0x11: "ja"}.get(lid, "en")
+        if sys.platform == "win32":
+            lid = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
+            return {0x12: "ko", 0x11: "ja"}.get(lid, "en")
+        if sys.platform == "darwin":  # GUI로 실행하면 LANG이 비어 있을 수 있다
+            out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"],
+                                 capture_output=True, text=True, timeout=3).stdout
+            m = re.search(r"[a-z]{2}", out)
+            code = m.group(0) if m else ""
+        else:
+            code = next((os.environ[k] for k in ("LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(k)), "")[:2]
+        return code if code in LANGS else "en"
     except Exception:  # noqa: BLE001
         return "en"
 
@@ -134,7 +159,7 @@ def load_lang():
             return lang
     except Exception:  # noqa: BLE001
         pass
-    return windows_lang()  # 처음 실행 시 윈도우 언어를 따른다
+    return system_lang()  # 처음 실행 시 OS 언어를 따른다
 
 
 class Worker(threading.Thread):
@@ -296,9 +321,11 @@ class App(ctk.CTk):
         super().__init__()
         ctk.set_appearance_mode("system")
         ctk.set_default_color_theme("blue")
+        self.configure(fg_color=BG)
+        self.set_icon()
         self.lang = load_lang()
-        self.geometry("620x720")
-        self.minsize(560, 640)
+        self.geometry("620x740")
+        self.minsize(580, 680)
         self.worker = None
         self.logq = queue.Queue()
         self.ui_state = "idle"
@@ -339,31 +366,46 @@ class App(ctk.CTk):
         self.apply_lang()
 
     # ---------- UI ----------
+    def set_icon(self):
+        try:
+            if sys.platform == "win32":  # iconbitmap을 써야 CustomTkinter 기본 아이콘에 덮이지 않는다
+                self.iconbitmap(str(ASSETS / "icon.ico"))
+            else:
+                self.icon = tk.PhotoImage(file=str(ASSETS / "logo.png"))
+                self.iconphoto(True, self.icon)
+        except Exception:  # noqa: BLE001  아이콘이 없어도 실행은 된다
+            pass
+
     def card(self, title_key):
-        frame = ctk.CTkFrame(self, corner_radius=14)
+        frame = ctk.CTkFrame(self, corner_radius=14, fg_color=CARD, border_width=1, border_color=BORDER)
         frame.pack(fill="x", padx=20, pady=(0, 12))
-        self.reg(ctk.CTkLabel(frame, text="", font=ctk.CTkFont(size=13, weight="bold"), anchor="w"), title_key).pack(
-            fill="x", padx=16, pady=(12, 6))
+        self.reg(ctk.CTkLabel(frame, text="", font=ctk.CTkFont(size=13, weight="bold"), anchor="w",
+                              text_color=MUTED, height=20), title_key).pack(fill="x", padx=16, pady=(12, 8))
         return frame
 
     def build(self):
         head = ctk.CTkFrame(self, fg_color="transparent")
-        head.pack(fill="x", padx=20, pady=(18, 12))
+        head.pack(fill="x", padx=20, pady=(18, 16))
+        try:
+            logo = ctk.CTkImage(Image.open(ASSETS / "logo.png"), size=(56, 56))
+            ctk.CTkLabel(head, text="", image=logo).pack(side="left", padx=(0, 14))
+        except OSError:
+            pass
         titles = ctk.CTkFrame(head, fg_color="transparent")
         titles.pack(side="left", fill="x", expand=True)
         self.reg(ctk.CTkLabel(titles, text="", font=ctk.CTkFont(size=22, weight="bold"), anchor="w"), "title").pack(fill="x")
-        self.reg(ctk.CTkLabel(titles, text="", text_color=("gray40", "gray65"), anchor="w"), "subtitle").pack(fill="x")
-        self.lang_menu = ctk.CTkSegmentedButton(head, values=list(LANGS.values()), command=self.change_lang)
-        self.lang_menu.set(LANGS[self.lang])
-        self.lang_menu.pack(side="right")
+        self.reg(ctk.CTkLabel(titles, text="", text_color=MUTED, anchor="w"), "subtitle").pack(fill="x")
 
         c = self.card("targets")
         row = ctk.CTkFrame(c, fg_color="transparent")
         row.pack(fill="x", padx=16, pady=(0, 14))
         self.kind_vars = {}
-        for k in KINDS:
+        for i, k in enumerate(KINDS):
             v = ctk.BooleanVar(value=(k == "comments"))
-            self.reg(ctk.CTkCheckBox(row, text="", variable=v), k).pack(side="left", padx=(0, 18))
+            self.reg(ctk.CTkSwitch(row, text="", variable=v, progress_color=ACCENT,
+                                   button_color=("#ffffff", "#e6eeef"), button_hover_color=("#f0f4f5", "#ffffff"),
+                                   fg_color=("#b8c4c7", "#3d4b50")), k).grid(row=0, column=i, sticky="w")
+            row.grid_columnconfigure(i, weight=1, uniform="kind")
             self.kind_vars[k] = v
 
         c = self.card("settings")
@@ -374,26 +416,36 @@ class App(ctk.CTk):
             r = ctk.CTkFrame(c, fg_color="transparent")
             r.pack(fill="x", padx=16, pady=(0, 8))
             self.reg(ctk.CTkLabel(r, text="", anchor="w"), key).pack(side="left")
-            ctk.CTkEntry(r, textvariable=var, width=80, justify="center").pack(side="right")
-        ctk.CTkFrame(c, height=4, fg_color="transparent").pack()
+            ctk.CTkEntry(r, textvariable=var, width=80, justify="center", corner_radius=8,
+                         border_width=1, border_color=BORDER).pack(side="right")
+        r.pack_configure(pady=(0, 14))
 
         btns = ctk.CTkFrame(self, fg_color="transparent")
         btns.pack(fill="x", padx=20, pady=(0, 6))
-        self.b_open = self.reg(ctk.CTkButton(btns, text="", height=40, command=self.open_browser), "open")
-        self.b_start = self.reg(ctk.CTkButton(btns, text="", height=40, fg_color="#2e9f5b", hover_color="#237a46",
-                                              command=self.start), "start")
-        self.b_stop = self.reg(ctk.CTkButton(btns, text="", height=40, width=90, fg_color="#d04444",
-                                             hover_color="#a33333", command=self.stop), "stop")
+        opts = dict(height=42, corner_radius=10, font=ctk.CTkFont(size=13, weight="bold"), text_color="#ffffff")
+        self.b_open = self.reg(ctk.CTkButton(btns, text="", command=self.open_browser, fg_color="#33505a",
+                                             hover_color="#263d45", **opts), "open")
+        self.b_start = self.reg(ctk.CTkButton(btns, text="", command=self.start, fg_color=ACCENT,
+                                              hover_color=ACCENT_HOVER, **opts), "start")
+        self.b_stop = self.reg(ctk.CTkButton(btns, text="", width=90, command=self.stop, fg_color=DANGER,
+                                             hover_color=DANGER_HOVER, **opts), "stop")
         self.b_open.pack(side="left", expand=True, fill="x", padx=(0, 8))
         self.b_start.pack(side="left", expand=True, fill="x", padx=(0, 8))
         self.b_stop.pack(side="left")
 
-        self.status = ctk.CTkLabel(self, text="", anchor="w", text_color=("gray40", "gray65"))
-        self.status.pack(fill="x", padx=24, pady=(4, 2))
+        bar = ctk.CTkFrame(self, fg_color="transparent")
+        bar.pack(fill="x", padx=20, pady=(4, 8))
+        self.status = ctk.CTkLabel(bar, text="", anchor="w", text_color=MUTED)
+        self.status.pack(side="left", padx=4)
+        self.lang_menu = ctk.CTkSegmentedButton(bar, values=list(LANGS.values()), command=self.change_lang,
+                                                selected_color=ACCENT, selected_hover_color=ACCENT_HOVER)
+        self.lang_menu.set(LANGS[self.lang])
+        self.lang_menu.pack(side="right")
 
         c = self.card("log")
-        c.pack_configure(fill="both", expand=True)
-        self.out = ctk.CTkTextbox(c, state="disabled", font=ctk.CTkFont(family="Consolas", size=12), corner_radius=8)
+        c.pack_configure(fill="both", expand=True, pady=(0, 16))
+        self.out = ctk.CTkTextbox(c, state="disabled", font=ctk.CTkFont(family=MONO_FONT, size=12),
+                                  corner_radius=8, fg_color=BG)
         self.out.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
     def set_state(self, state):

@@ -1,4 +1,6 @@
-# Instagram Tools: 인스타 활동 삭제기
+<p align="center"><img src="assets/logo.svg" width="128" alt="Activity Cleaner for Instagram logo"></p>
+
+# Activity Cleaner for Instagram
 
 [English](README.md) | 한국어
 
@@ -19,7 +21,9 @@
 
 ## 설치
 
-Windows 기준이며 Python 3이 필요합니다.
+Windows, macOS, Linux를 지원하며 Python 3이 필요합니다.
+
+### Windows
 
 ```bash
 git clone https://github.com/PCS0206/Instagram_tools.git
@@ -28,14 +32,35 @@ pip install -r requirements.txt
 playwright install chromium
 ```
 
+### macOS / Linux
+
+```bash
+git clone https://github.com/PCS0206/Instagram_tools.git
+cd Instagram_tools
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/playwright install chromium
+```
+
+### macOS / Linux에서 추가로 필요한 것
+
+- macOS(Homebrew Python): `brew install python-tk`
+- Ubuntu / Debian: `sudo apt install python3-tk python3-venv`, 그리고 `.venv/bin/playwright install-deps chromium`
+
 Playwright의 Chromium을 실행할 수 없으면 설치된 Edge, Chrome 순서로 대신 사용합니다.
 
 ## 실행
 
-`run.bat`을 더블클릭하거나 다음 명령을 실행합니다.
+Windows: `run.bat`을 더블클릭하거나 다음 명령을 실행합니다.
 
 ```bash
 python app.py
+```
+
+macOS / Linux:
+
+```bash
+sh run.sh
 ```
 
 ## 사용법
@@ -71,3 +96,7 @@ python app.py
 - **'선택' 버튼을 찾지 못했다고 나올 때:** 로그인 상태와 남은 항목이 있는지 확인하세요.
 - **선택할 항목이 없다고 나올 때:** 모두 처리되었거나, 인스타그램 화면 구조가 바뀌었을 수 있습니다. 작업이 정상적으로 끝날 때도 `debug/` 파일이 저장될 수 있습니다.
 - **버튼을 계속 찾지 못할 때:** 인스타그램 계정의 표시 언어를 한국어, 영어, 일본어 중 하나로 설정하세요.
+
+## 라이선스
+
+[MIT](LICENSE)

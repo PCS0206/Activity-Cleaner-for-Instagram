@@ -1,4 +1,6 @@
-# Instagram Tools: Instagram Activity Cleaner
+<p align="center"><img src="assets/logo.svg" width="128" alt="Activity Cleaner for Instagram logo"></p>
+
+# Activity Cleaner for Instagram
 
 English | [한국어](README.ko.md)
 
@@ -19,7 +21,9 @@ A desktop app that cleans up your Instagram **comments, story replies and likes*
 
 ## Installation
 
-Built for Windows. Requires Python 3.
+Runs on Windows, macOS and Linux. Requires Python 3.
+
+### Windows
 
 ```bash
 git clone https://github.com/PCS0206/Instagram_tools.git
@@ -28,14 +32,35 @@ pip install -r requirements.txt
 playwright install chromium
 ```
 
+### macOS / Linux
+
+```bash
+git clone https://github.com/PCS0206/Instagram_tools.git
+cd Instagram_tools
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/playwright install chromium
+```
+
+### Extra steps for macOS / Linux
+
+- macOS (Homebrew Python): `brew install python-tk`
+- Ubuntu / Debian: `sudo apt install python3-tk python3-venv`, then `.venv/bin/playwright install-deps chromium`
+
 If Playwright's Chromium cannot be launched, the app falls back to an installed Edge, then Chrome.
 
 ## Running
 
-Double-click `run.bat`, or run:
+Windows: double-click `run.bat`, or run:
 
 ```bash
 python app.py
+```
+
+macOS / Linux:
+
+```bash
+sh run.sh
 ```
 
 ## Usage
@@ -71,3 +96,7 @@ The counts in the log are **items requested for deletion**. Check "Your activity
 - **"'Select' button not found":** Check that you are logged in and that items remain.
 - **"Nothing to select":** Everything has been processed, or Instagram's page structure has changed. `debug/` files may be saved even when a run finishes normally.
 - **Buttons are never found:** Set your Instagram account's display language to Korean, English or Japanese.
+
+## License
+
+[MIT](LICENSE)
