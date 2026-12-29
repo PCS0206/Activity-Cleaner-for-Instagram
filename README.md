@@ -21,6 +21,8 @@ A desktop app that cleans up your Instagram **comments, story replies and likes*
 
 ## Installation
 
+**Windows:** download `ActivityCleaner.exe` from [Releases](https://github.com/PCS0206/Instagram_tools/releases/latest); no Python needed. It uses the installed Edge or Chrome. To run from source, follow the steps below.
+
 Runs on Windows, macOS and Linux. Requires Python 3.
 
 ### Windows

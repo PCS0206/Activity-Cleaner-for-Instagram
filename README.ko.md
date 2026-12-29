@@ -21,6 +21,8 @@
 
 ## 설치
 
+**Windows:** [Releases](https://github.com/PCS0206/Instagram_tools/releases/latest)에서 `ActivityCleaner.exe`를 내려받으면 파이썬 없이 실행할 수 있습니다. 설치된 Edge나 Chrome을 사용합니다. 소스로 실행하려면 아래를 따르세요.
+
 Windows, macOS, Linux를 지원하며 Python 3이 필요합니다.
 
 ### Windows

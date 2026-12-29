@@ -27,6 +27,7 @@ DEBUG = BASE / "debug"
 CONFIG = BASE / "config.json"
 ASSETS = Path(getattr(sys, "_MEIPASS", BASE)) / "assets"
 APP_NAME = "Activity Cleaner for Instagram"
+VERSION = "2.0.0"
 MONO_FONT = {"win32": "Consolas", "darwin": "Menlo"}.get(sys.platform, "DejaVu Sans Mono")
 
 # 색상: (라이트, 다크)
@@ -351,7 +352,7 @@ class App(ctk.CTk):
         return widget
 
     def apply_lang(self):
-        self.title(self.t("title"))
+        self.title(f'{self.t("title")} {VERSION}')
         for w, key in self.i18n:
             w.configure(text=self.t(key))
         self.set_state(self.ui_state)
@@ -521,5 +522,21 @@ class App(ctk.CTk):
         self.destroy()
 
 
+def selftest():
+    """릴리즈 빌드 검사용: 화면을 만들고 설치된 Edge가 켜지는지 확인한다."""
+    try:
+        app = App()
+        app.update()
+        app.destroy()
+        with sync_playwright() as p:
+            p.chromium.launch(channel="msedge").close()
+    except Exception as e:  # noqa: BLE001  창 모드 exe는 콘솔이 없어 파일로 남긴다
+        (BASE / "selftest.log").write_text(repr(e), encoding="utf-8")
+        sys.exit(1)
+
+
 if __name__ == "__main__":
-    App().mainloop()
+    if "--selftest" in sys.argv:
+        selftest()
+    else:
+        App().mainloop()

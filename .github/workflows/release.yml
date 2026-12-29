@@ -1,0 +1,40 @@
+name: Windows release
+
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag (e.g. 2.0.1)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - name: Build
+        run: pyinstaller --onefile --windowed --name ActivityCleaner --icon assets/icon.ico --add-data "assets;assets" --collect-all customtkinter --collect-all playwright app.py
+      - name: Smoke test (UI and Edge launch)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory smoke | Out-Null
+          Copy-Item dist/ActivityCleaner.exe smoke/
+          $p = Start-Process smoke/ActivityCleaner.exe -ArgumentList "--selftest" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "selftest timed out" }
+          if ($p.ExitCode -ne 0) { Get-Content smoke/selftest.log -ErrorAction SilentlyContinue; throw "selftest failed" }
+      - name: Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$VERSION" dist/ActivityCleaner.exe --target "$GITHUB_SHA" --title "Release $VERSION" --notes-file .github/release-notes.md
